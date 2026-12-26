@@ -1,83 +1,47 @@
 # GATE CSE Preparation Bot
 
-A comprehensive Telegram bot to help Computer Science and Engineering students prepare for the GATE exam. Built with Python and `python-telegram-bot`.
+Python Telegram bot for topic practice, exam-style scoring, mock tests and revision of missed questions.
 
-## Features
-- **Topic-wise Practice:** Covers Programming, Networks, OS, and more.
-- **GATE Pattern Questions:** MCQ (with negative marking) and MSQ (exact-set evaluation).
-- **Progress Tracking:** Tracks accuracy, strengths/weaknesses, and daily streaks.
-- **Revise Mistakes:** Specifically target questions you got wrong.
-- **AI Question Generation:** (Optional) Uses Google Gemini API to generate unique practice questions on the fly.
-- **Mock Tests:** Take timed tests with a mix of questions.
+The bot turns a wrong answer into a revision queue. A learner can practise a topic, review previous attempts and revisit questions that need more work.
 
-## Setup Instructions (Windows / VS Code)
+## How it works
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/your-repo/gate-cse-bot.git
-   cd gate-cse-bot
-   ```
+- Score single-answer questions with negative marking and require exact selections for multiple-answer questions.
+- Sample questions for a mock session and calculate a score from recorded responses.
+- Use SQLAlchemy to store attempts and derive topic-level progress.
 
-2. **Set up a Virtual Environment (Recommended):**
-   ```bash
-   python -m venv venv
-   # On Windows:
-   venv\Scripts\activate
-   # On Mac/Linux:
-   source venv/bin/activate
-   ```
+```mermaid
+flowchart TD
+    Q[Question bank] --> B[Telegram handlers]
+    B --> E[Scoring rules]
+    E --> D[(SQLite)]
+    D --> P[Progress and revision]
+    P --> B
+```
 
-3. **Install Dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
+## Run locally
 
-4. **Environment Variables:**
-   Create a `.env` file in the root directory:
-   ```env
-   # Required: Get this from BotFather on Telegram
-   TELEGRAM_BOT_TOKEN="your_telegram_bot_token_here"
+Use Python 3.13 in an activated virtual environment. From the repository root install the packages and initialize the local tables.
 
-   # Optional: Database connection string (defaults to local SQLite if omitted)
-   DATABASE_URL="sqlite:///gate_bot.db"
+```sh
+python -m pip install -r requirements.txt
+python -c "from src.database import init_db; init_db()"
+```
 
-   # Optional: For AI-generated questions
-   GEMINI_API_KEY="your_google_gemini_api_key_here"
-   ```
+For interactive use, supply `TELEGRAM_BOT_TOKEN` through your local process environment and run `python -m src.bot`. The default database is SQLite. Stick to the bundled question bank for offline development.
 
-5. **Initialize the Database:**
-   ```bash
-   python -c "import src.database; src.database.init_db()"
-   ```
+## Verify the result
 
-6. **Run the Bot:**
-   ```bash
-   python -m src.bot
-   ```
+```sh
+python -m pytest -q
+```
 
-## Architecture
+The tests run scoring examples, mock selection and in-memory database operations without Telegram polling. Inspect the partial multiple-selection case in [the evaluation suite](tests/test_evaluation.py).
 
-- `src/bot.py`: Entry point and main dispatcher.
-- `src/handlers.py`: Core logic for showing topics, handling answers, and revision.
-- `src/evaluation.py`: Grading logic for MCQs and MSQs.
-- `src/database.py`: SQLAlchemy models and setup.
-- `src/mock_tests.py`: Mock test generation and scoring.
-- `src/ai_generation.py`: Gemini integration.
-- `data/questions.json`: Sample Question Bank containing verified PYQs.
+## Code guide
 
-## Deployment Guide (Render / Railway)
+Follow [handlers](src/handlers.py) into [answer evaluation](src/evaluation.py), [mock scoring](src/mock_tests.py) and [progress reports](src/progress.py). The [question bank](data/questions.json) provides the local data.
 
-### 1. Preparation
-Ensure your `.env` variables (except local database URLs) are ready. SQLite is a file-based database, meaning if you deploy to an ephemeral file system (like Render's free tier without a persistent disk), **your users' progress will be wiped on every restart.**
+## Scope
 
-### 2. Choosing a Cloud Host
-- **Railway (Recommended):** Easier setup for Telegram bots. Add a persistent volume for the SQLite file or provision a free PostgreSQL database within Railway and update `DATABASE_URL`.
-- **Render:** Can be used, but requires linking a persistent disk (paid) to store `gate_bot.db`, or you must use an external database (like Supabase PostgreSQL) and pass that `DATABASE_URL`.
-
-### 3. Deployment Steps (Railway)
-1. Push your code to a GitHub repository.
-2. Go to Railway.app and create a new Project -> "Deploy from GitHub repo".
-3. Select this repository.
-4. Go to the "Variables" tab and add `TELEGRAM_BOT_TOKEN`, `DATABASE_URL` (if using Postgres), and `GEMINI_API_KEY`.
-5. Under "Settings" -> "Deploy", ensure the start command is `python -m src.bot`.
-6. Deploy! Your bot is now live.
+Question generation is optional and depends on a separately configured external service. The offline tests do not verify Telegram delivery or generated question quality.
